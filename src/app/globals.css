@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+:root {
+  --brand: #1f4e79;
+}
+
+body {
+  background: #f1f5f9;
+  color: #1e293b;
+  font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", "Apple SD Gothic Neo",
+    "Segoe UI", "Noto Sans KR", sans-serif;
+}

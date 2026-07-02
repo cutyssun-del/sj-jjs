@@ -1,4 +1,7 @@
-# ── 데이터 파일: 절대 커밋 금지 (기업 내부 정보 보호) ──
+# ══════════════════════════════════════════════════════
+# 데이터 파일: 절대 커밋 금지 (기업 내부 정보 보호)
+# 어떤 경로의 엑셀/CSV도 GitHub에 올라가지 않도록 차단
+# ══════════════════════════════════════════════════════
 *.xlsx
 *.xls
 *.xlsm
@@ -7,27 +10,44 @@
 ~$*
 
 # dependencies
-node_modules/
-.pnp
+/node_modules
+/.pnp
 .pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
 
 # next.js
-.next/
-out/
-build/
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+Thumbs.db
+desktop.ini
+.claude/
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
 
 # vercel
 .vercel
 
-# env
-.env
-.env.*
-
-# misc
-*.log
-Thumbs.db
-desktop.ini
-.DS_Store
-.claude/
+# typescript
 *.tsbuildinfo
 next-env.d.ts
