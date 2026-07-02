@@ -1,0 +1,33 @@
+# ── 데이터 파일: 절대 커밋 금지 (기업 내부 정보 보호) ──
+*.xlsx
+*.xls
+*.xlsm
+*.xlsb
+*.csv
+~$*
+
+# dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# next.js
+.next/
+out/
+build/
+
+# vercel
+.vercel
+
+# env
+.env
+.env.*
+
+# misc
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store
+.claude/
+*.tsbuildinfo
+next-env.d.ts
