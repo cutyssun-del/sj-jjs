@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import DataTable, { type Column } from "@/components/DataTable";
+import EntityEditor from "@/components/EntityEditor";
 import FileLoader from "@/components/FileLoader";
 import KpiCard from "@/components/KpiCard";
 import StatusBadge from "@/components/StatusBadge";
@@ -10,6 +12,8 @@ import { useData } from "@/store/data-context";
 
 export default function EmployeesPage() {
   const { ready, data } = useData();
+  const [editing, setEditing] = useState<EmployeeRecord | "new" | null>(null);
+
   if (!ready) return null;
   if (!data) return <FileLoader />;
 
@@ -27,13 +31,33 @@ export default function EmployeesPage() {
     { label: "이메일", render: (r) => r.email || "-" },
     { label: "월기본급", align: "right", render: (r) => fmtKRW(r.salary) },
     { label: "상태", align: "center", render: (r) => <StatusBadge value={r.status} /> },
+    {
+      label: "관리",
+      align: "center",
+      render: (r) => (
+        <button
+          onClick={() => setEditing(r)}
+          className="rounded border border-slate-200 px-2 py-0.5 text-xs text-slate-500 hover:border-[#1F4E79] hover:text-[#1F4E79]"
+        >
+          수정
+        </button>
+      ),
+    },
   ];
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-slate-800">직원</h1>
-        <p className="text-sm text-slate-500">임직원 명부 ({rows.length}명)</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-800">직원</h1>
+          <p className="text-sm text-slate-500">임직원 명부 ({rows.length}명)</p>
+        </div>
+        <button
+          onClick={() => setEditing("new")}
+          className="rounded-lg bg-[#1F4E79] px-4 py-2 text-sm font-semibold text-white hover:bg-[#173d5f]"
+        >
+          ＋ 직원 추가
+        </button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
@@ -46,6 +70,14 @@ export default function EmployeesPage() {
       </div>
 
       <DataTable columns={columns} rows={rows} />
+
+      {editing && (
+        <EntityEditor
+          kind="employees"
+          row={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }

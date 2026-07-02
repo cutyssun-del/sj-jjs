@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import DataTable, { type Column } from "@/components/DataTable";
+import EntityEditor from "@/components/EntityEditor";
 import FileLoader from "@/components/FileLoader";
 import KpiCard from "@/components/KpiCard";
 import StatusBadge from "@/components/StatusBadge";
@@ -12,6 +14,8 @@ import { useData } from "@/store/data-context";
 /** 매출/매입 공용 화면 */
 export default function TxPage({ kind }: { kind: "sales" | "purchases" }) {
   const { ready, data, year } = useData();
+  const [editing, setEditing] = useState<TxRecord | "new" | null>(null);
+
   if (!ready) return null;
   if (!data) return <FileLoader />;
 
@@ -38,15 +42,35 @@ export default function TxPage({ kind }: { kind: "sales" | "purchases" }) {
     { label: isSales ? "수금일" : "지급일", render: (r) => fmtDate(r.settledDate) },
     { label: "결제", align: "center", render: (r) => r.payMethod || "-" },
     { label: "담당", align: "center", render: (r) => r.manager || "-" },
+    {
+      label: "관리",
+      align: "center",
+      render: (r) => (
+        <button
+          onClick={() => setEditing(r)}
+          className="rounded border border-slate-200 px-2 py-0.5 text-xs text-slate-500 hover:border-[#1F4E79] hover:text-[#1F4E79]"
+        >
+          수정
+        </button>
+      ),
+    },
   ];
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-slate-800">{isSales ? "매출 관리" : "매입 관리"}</h1>
-        <p className="text-sm text-slate-500">
-          {year}년 {isSales ? "청구·수금" : "매입·지급"} 내역 ({rows.length}건)
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-800">{isSales ? "매출 관리" : "매입 관리"}</h1>
+          <p className="text-sm text-slate-500">
+            {year}년 {isSales ? "청구·수금" : "매입·지급"} 내역 ({rows.length}건)
+          </p>
+        </div>
+        <button
+          onClick={() => setEditing("new")}
+          className="rounded-lg bg-[#1F4E79] px-4 py-2 text-sm font-semibold text-white hover:bg-[#173d5f]"
+        >
+          ＋ {isSales ? "매출" : "매입"} 추가
+        </button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -65,6 +89,14 @@ export default function TxPage({ kind }: { kind: "sales" | "purchases" }) {
       </div>
 
       <DataTable columns={columns} rows={rows} />
+
+      {editing && (
+        <EntityEditor
+          kind={kind}
+          row={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }

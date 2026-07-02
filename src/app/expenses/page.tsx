@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import DataTable, { type Column } from "@/components/DataTable";
+import EntityEditor from "@/components/EntityEditor";
 import FileLoader from "@/components/FileLoader";
 import KpiCard from "@/components/KpiCard";
 import { expenseByCategory, yearOf } from "@/lib/aggregate";
@@ -10,6 +12,8 @@ import { useData } from "@/store/data-context";
 
 export default function ExpensesPage() {
   const { ready, data, year } = useData();
+  const [editing, setEditing] = useState<ExpenseRecord | "new" | null>(null);
+
   if (!ready) return null;
   if (!data) return <FileLoader />;
 
@@ -29,15 +33,35 @@ export default function ExpensesPage() {
     { label: "결제수단", align: "center", render: (r) => r.payMethod || "-" },
     { label: "증빙", align: "center", render: (r) => r.evidence || "-" },
     { label: "담당", align: "center", render: (r) => r.manager || "-" },
+    {
+      label: "관리",
+      align: "center",
+      render: (r) => (
+        <button
+          onClick={() => setEditing(r)}
+          className="rounded border border-slate-200 px-2 py-0.5 text-xs text-slate-500 hover:border-[#1F4E79] hover:text-[#1F4E79]"
+        >
+          수정
+        </button>
+      ),
+    },
   ];
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-slate-800">경비 관리</h1>
-        <p className="text-sm text-slate-500">
-          {year}년 판매관리비 지출 내역 ({rows.length}건)
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-800">경비 관리</h1>
+          <p className="text-sm text-slate-500">
+            {year}년 판매관리비 지출 내역 ({rows.length}건)
+          </p>
+        </div>
+        <button
+          onClick={() => setEditing("new")}
+          className="rounded-lg bg-[#1F4E79] px-4 py-2 text-sm font-semibold text-white hover:bg-[#173d5f]"
+        >
+          ＋ 경비 추가
+        </button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
@@ -51,6 +75,14 @@ export default function ExpensesPage() {
       </div>
 
       <DataTable columns={columns} rows={rows} />
+
+      {editing && (
+        <EntityEditor
+          kind="expenses"
+          row={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }

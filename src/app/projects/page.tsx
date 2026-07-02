@@ -1,21 +1,29 @@
 "use client";
 
+import { useState } from "react";
 import DataTable, { type Column } from "@/components/DataTable";
+import EntityEditor from "@/components/EntityEditor";
 import FileLoader from "@/components/FileLoader";
 import KpiCard from "@/components/KpiCard";
 import StatusBadge from "@/components/StatusBadge";
 import { projectSummaries, type ProjectSummary } from "@/lib/aggregate";
 import { fmtDate, fmtEok, fmtPct } from "@/lib/format";
+import type { ProjectRecord } from "@/lib/types";
 import { useData } from "@/store/data-context";
 
 export default function ProjectsPage() {
   const { ready, data } = useData();
+  const [editing, setEditing] = useState<ProjectRecord | "new" | null>(null);
+
   if (!ready) return null;
   if (!data) return <FileLoader />;
 
   const rows = projectSummaries(data);
   const active = rows.filter((p) => p.status === "진행중");
   const backlog = active.reduce((a, p) => a + p.contractAmount * (1 - p.progress), 0);
+
+  // 요약행 → 원본 프로젝트 레코드 찾기 (수정 대상은 원본이어야 함)
+  const originalOf = (s: ProjectSummary) => data.projects.find((p) => p.code === s.code) ?? null;
 
   const columns: Column<ProjectSummary>[] = [
     { label: "코드", align: "center", render: (r) => r.code },
@@ -60,13 +68,33 @@ export default function ProjectsPage() {
     { label: "준공예정", render: (r) => fmtDate(r.dueDate) },
     { label: "상태", align: "center", render: (r) => <StatusBadge value={r.status} /> },
     { label: "담당", align: "center", render: (r) => r.manager || "-" },
+    {
+      label: "관리",
+      align: "center",
+      render: (r) => (
+        <button
+          onClick={() => setEditing(originalOf(r))}
+          className="rounded border border-slate-200 px-2 py-0.5 text-xs text-slate-500 hover:border-[#1F4E79] hover:text-[#1F4E79]"
+        >
+          수정
+        </button>
+      ),
+    },
   ];
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-slate-800">프로젝트</h1>
-        <p className="text-sm text-slate-500">수주 공사 현황 ({rows.length}건)</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-800">프로젝트</h1>
+          <p className="text-sm text-slate-500">수주 공사 현황 ({rows.length}건)</p>
+        </div>
+        <button
+          onClick={() => setEditing("new")}
+          className="rounded-lg bg-[#1F4E79] px-4 py-2 text-sm font-semibold text-white hover:bg-[#173d5f]"
+        >
+          ＋ 프로젝트 추가
+        </button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -80,6 +108,14 @@ export default function ProjectsPage() {
       </div>
 
       <DataTable columns={columns} rows={rows} />
+
+      {editing && (
+        <EntityEditor
+          kind="projects"
+          row={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }

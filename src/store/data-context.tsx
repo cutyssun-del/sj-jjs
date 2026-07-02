@@ -12,6 +12,7 @@ import {
 } from "react";
 import { availableYears } from "@/lib/aggregate";
 import { DEMO_DATA } from "@/lib/demo-data";
+import type { Kind } from "@/lib/fields";
 import { parseWorkbook } from "@/lib/parse";
 import type { AppData } from "@/lib/types";
 
@@ -24,6 +25,7 @@ interface Persisted {
   fileName: string;
   loadedAt: string;
   source: Source;
+  edited?: boolean; // 파일에서 불러온 뒤 화면에서 수정됨(다운로드 필요)
 }
 
 /** File System Access API (Chrome/Edge) — TS 표준 타입에 없는 부분만 선언 */
@@ -41,6 +43,7 @@ interface DataContextValue {
   fileName: string;
   loadedAt: string;
   source: Source | null;
+  edited: boolean;
   year: number;
   years: number[];
   setYear: (y: number) => void;
@@ -53,6 +56,10 @@ interface DataContextValue {
   refresh: () => Promise<void>;
   loadDemo: () => void;
   clear: () => void;
+  addRow: (kind: Kind, row: unknown) => void;
+  updateRow: (kind: Kind, prev: unknown, next: unknown) => void;
+  deleteRow: (kind: Kind, row: unknown) => void;
+  markExported: () => void;
 }
 
 const DataContext = createContext<DataContextValue | null>(null);
@@ -79,6 +86,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setReady(true);
   }, []);
 
+  // 상태 변경 시 localStorage 동기화
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      if (persisted) localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+      else localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      /* 저장 실패(용량 등)해도 화면 동작에는 지장 없음 */
+    }
+  }, [persisted, ready]);
+
   const years = useMemo(
     () => (persisted ? availableYears(persisted.data) : []),
     [persisted]
@@ -89,36 +107,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (years.length && !years.includes(year)) setYear(years[0]);
   }, [years, year]);
 
-  const save = useCallback((p: Persisted | null) => {
-    setPersisted(p);
+  const loadFile = useCallback(async (file: File) => {
+    setLoading(true);
+    setError(null);
     try {
-      if (p) localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
-      else localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      /* 저장 실패(용량 등)해도 화면 동작에는 지장 없음 */
+      const data = await parseWorkbook(await file.arrayBuffer());
+      setPersisted({
+        data,
+        fileName: file.name,
+        loadedAt: new Date().toLocaleString("ko-KR"),
+        source: "file",
+        edited: false,
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "파일을 읽는 중 오류가 발생했습니다.");
+    } finally {
+      setLoading(false);
     }
   }, []);
-
-  const loadFile = useCallback(
-    async (file: File) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await parseWorkbook(await file.arrayBuffer());
-        save({
-          data,
-          fileName: file.name,
-          loadedAt: new Date().toLocaleString("ko-KR"),
-          source: "file",
-        });
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "파일을 읽는 중 오류가 발생했습니다.");
-      } finally {
-        setLoading(false);
-      }
-    },
-    [save]
-  );
 
   const openPicker = useCallback(async (): Promise<boolean> => {
     const w = window as PickerWindow;
@@ -165,20 +171,57 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setError(null);
     handleRef.current = null;
     setCanRefresh(false);
-    save({
+    setPersisted({
       data: DEMO_DATA,
       fileName: "데모 데이터",
       loadedAt: new Date().toLocaleString("ko-KR"),
       source: "demo",
+      edited: false,
     });
-  }, [save]);
+  }, []);
 
   const clear = useCallback(() => {
     handleRef.current = null;
     setCanRefresh(false);
     setError(null);
-    save(null);
-  }, [save]);
+    setPersisted(null);
+  }, []);
+
+  // ── 행 단위 수정 (불변 갱신 → localStorage 자동 동기화) ──
+  const mutate = useCallback((fn: (data: AppData) => AppData) => {
+    setPersisted((p) => (p ? { ...p, edited: true, data: fn(p.data) } : p));
+  }, []);
+
+  const addRow = useCallback(
+    (kind: Kind, row: unknown) => {
+      mutate((d) => ({ ...d, [kind]: [...(d[kind] as unknown[]), row] }));
+    },
+    [mutate]
+  );
+
+  const updateRow = useCallback(
+    (kind: Kind, prev: unknown, next: unknown) => {
+      mutate((d) => {
+        const arr = (d[kind] as unknown[]).slice();
+        const i = arr.indexOf(prev);
+        if (i < 0) return d;
+        arr[i] = next;
+        return { ...d, [kind]: arr };
+      });
+    },
+    [mutate]
+  );
+
+  const deleteRow = useCallback(
+    (kind: Kind, row: unknown) => {
+      mutate((d) => ({ ...d, [kind]: (d[kind] as unknown[]).filter((r) => r !== row) }));
+    },
+    [mutate]
+  );
+
+  const markExported = useCallback(() => {
+    setPersisted((p) => (p ? { ...p, edited: false } : p));
+  }, []);
 
   const value: DataContextValue = {
     ready,
@@ -186,6 +229,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     fileName: persisted?.fileName ?? "",
     loadedAt: persisted?.loadedAt ?? "",
     source: persisted?.source ?? null,
+    edited: persisted?.edited ?? false,
     year,
     years,
     setYear,
@@ -198,6 +242,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     refresh,
     loadDemo,
     clear,
+    addRow,
+    updateRow,
+    deleteRow,
+    markExported,
   };
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

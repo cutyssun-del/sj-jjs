@@ -1,11 +1,14 @@
 "use client";
 
 import { useRef } from "react";
+import { exportToExcel } from "@/lib/export";
 import { useData } from "@/store/data-context";
 
 export default function TopBar() {
-  const { ready, data, fileName, loadedAt, source, year, years, setYear, canRefresh, refresh, openPicker, loadFile, clear, loading } =
-    useData();
+  const {
+    ready, data, fileName, loadedAt, source, edited, year, years, setYear,
+    canRefresh, refresh, openPicker, loadFile, clear, loading, markExported,
+  } = useData();
   const inputRef = useRef<HTMLInputElement>(null);
 
   if (!ready || !data) return null;
@@ -13,6 +16,11 @@ export default function TopBar() {
   const pickFile = async () => {
     const supported = await openPicker();
     if (!supported) inputRef.current?.click();
+  };
+
+  const download = async () => {
+    await exportToExcel(data);
+    markExported();
   };
 
   return (
@@ -25,11 +33,16 @@ export default function TopBar() {
         >
           {source === "demo" ? "데모 데이터" : "파일 연결됨"}
         </span>
+        {edited && (
+          <span className="shrink-0 rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-semibold text-orange-700">
+            수정됨 · 다운로드 전
+          </span>
+        )}
         <span className="truncate text-sm font-medium text-slate-700">{fileName}</span>
         <span className="hidden text-xs text-slate-400 sm:inline">불러온 시각 {loadedAt}</span>
       </div>
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         <select
           value={year}
           onChange={(e) => setYear(Number(e.target.value))}
@@ -42,6 +55,13 @@ export default function TopBar() {
             </option>
           ))}
         </select>
+        <button
+          onClick={download}
+          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700"
+          title="현재 데이터를 표준 양식 엑셀(sj-data.xlsx)로 저장합니다. 부가세·합계는 수식으로 기록됩니다."
+        >
+          ⬇ 엑셀 다운로드
+        </button>
         {canRefresh && (
           <button
             onClick={refresh}
